@@ -11,12 +11,14 @@ import { WalletButton } from "../components/WalletDialog";
 import { Brand, Button, Modal } from "../components/ui";
 import { formatMicro, sizeLabel, tierByIndex, TIERS } from "../buy/tiers";
 import { sitePresentation } from "../data/sitePresentation";
+import { LIVE_HOST_LABEL, liveHostUrl } from "../data/liveHost";
 import "../landing.css";
 
 const Checkout = lazy(() => import("./Buy"));
 
 export default function Landing() {
   const reduce = useReducedMotion();
+  const liveHost = liveHostUrl();
   const [menu, setMenu] = useState(false);
   const [phase, setPhase] = useState("evaluation");
   const [params, setParams] = useSearchParams();
@@ -441,6 +443,11 @@ export default function Landing() {
       <footer className="site-footer wrap">
         <Brand />
         <span>Solana devnet · test tokens</span>
+        {liveHost && (
+          <a href={liveHost} target="_blank" rel="noreferrer">
+            {LIVE_HOST_LABEL}
+          </a>
+        )}
         <Link to="/my-account">Dashboard</Link>
         <Link to="/vault">Vault</Link>
         <Link to="/devnet-history">Payout history</Link>

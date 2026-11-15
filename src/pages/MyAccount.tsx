@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { Brand } from "../components/ui";
 import { fixed } from "../data/exact";
+import { LIVE_HOST_LABEL, liveHostUrl } from "../data/liveHost";
 import {
   AccountReader,
   A1_ACCOUNT,
@@ -56,6 +57,7 @@ export function MyAccountView({
   watch?: (fn: () => void) => () => void;
 }) {
   const auth = useOptionalAuth();
+  const liveHost = liveHostUrl();
   const [publicMode, setPublicMode] = useState(
     () =>
       !!new URLSearchParams(location.search).get("wallet") ||
@@ -301,6 +303,12 @@ export function MyAccountView({
             <ArrowRight size={17} />
             Trading terminal
           </Link>
+          {liveHost && (
+            <a href={liveHost} target="_blank" rel="noreferrer">
+              <ExternalLink size={17} />
+              {LIVE_HOST_LABEL}
+            </a>
+          )}
           <Link to="/vault">
             <ShieldCheck size={17} />
             Payout vault
