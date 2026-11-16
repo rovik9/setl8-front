@@ -147,18 +147,23 @@ test("public landing, responsive navigation, keyboard focus and screenshots", as
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
+  // The landing's main heading since 44437ee ("Your edge. A bigger stage." remains only the document title).
   await expect(
-    page.getByRole("heading", { name: "Your edge. A bigger stage." }),
+    page.getByRole("heading", {
+      level: 1,
+      name: "Trade your way. Prove your edge.",
+    }),
   ).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(
     page.getByRole("link", { name: "Skip to content" }),
   ).toBeFocused();
-  await page.getByRole("button", { name: "ETH / USD", exact: true }).click();
-  // The preview no longer shows fixture prices for ETH/SOL; it says plainly that recorded history is required.
-  await expect(
-    page.getByRole("status").filter({ hasText: "Chart unavailable. ETH/SOL" }),
-  ).toBeVisible();
+  // The landing no longer renders the market preview (DemoPreview / PreviewChart are not used by any page), so there
+  // is no ETH/USD preview button or "Chart unavailable" status to check here; the Terminal tests cover the chart.
+  await expect(page.getByRole("button", { name: "ETH / USD" })).toHaveCount(0);
+  // The hero fades in over 0.5 s; let it finish so the screenshot and the contrast audit see the settled page, not a
+  // half-transparent frame (the preview step above used to give it that time).
+  await expect(page.locator("h1").locator("..")).toHaveCSS("opacity", "1");
   await noOverflow(page);
   await page.screenshot({
     path: `${evidenceRoot}/screenshots/landing-${info.project.name}.png`,
@@ -351,8 +356,9 @@ test("product path includes payable phase features and Live benefits", async ({
   await expect(
     page.locator("#challenge").getByText("100%", { exact: true }),
   ).toBeVisible();
+  // Since 44437ee the payable-phase panel labels its 8% figure "Phase target" (was "Target each phase").
   await expect(
-    page.locator("#challenge").getByText("Target each phase", { exact: true }),
+    page.locator("#challenge").getByText("Phase target", { exact: true }),
   ).toBeVisible();
   const liveTab = page.getByRole("button", { name: "Live", exact: true });
   if ((await liveTab.count()) === 0) {
@@ -372,7 +378,10 @@ test("product path includes payable phase features and Live benefits", async ({
     "Unrestricted news trading",
     "Multiple payouts per day",
   ])
-    await expect(page.getByText(feature, { exact: true })).toBeVisible();
+    // Since 44437ee the Live benefits are one sentence in the Live panel (copy.afterPhaseFive) instead of a list.
+    await expect(
+      page.locator("#challenge .original-phase-body"),
+    ).toContainText(feature, { ignoreCase: true });
   await noOverflow(page);
   await page.locator("#challenge").screenshot({
     path: `${evidenceRoot}/screenshots/live-features-${info.project.name}.png`,

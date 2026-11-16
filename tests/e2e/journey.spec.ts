@@ -6,6 +6,15 @@ import {
   DEMO_ACCOUNT,
   DEMO_SECOND,
 } from "../../src/data/demo";
+// The landing's availability line depends on the reviewed purchase window (OWNER_RELEASE.validUntilMs in
+// src/buy/executionGate.ts, 2026-11-12 18:29 UTC). Pin the browser clock one hour inside it, as the vitest suites do,
+// so the gated design is tested and not the date the suite runs on. (The gate module itself cannot be imported here:
+// it pulls in a JSON descriptor that Playwright's ESM loader refuses.) The gate checks only `now < validUntilMs`, so
+// this instant stays inside a renewed window too.
+const INSIDE_REVIEWED_WINDOW_MS = 1794508140000 - 3_600_000;
+async function insideReviewedWindow(page: Page) {
+  await page.clock.setFixedTime(INSIDE_REVIEWED_WINDOW_MS);
+}
 const third = "ac".repeat(32),
   base = "http://127.0.0.1:8788",
   root = process.env.SETL8_EVIDENCE_DIR || "artifacts/current";
@@ -256,6 +265,7 @@ test("empty ownership, unavailable reads and session expiry have separate recove
   page,
 }) => {
   const f = await fixture(page);
+  await insideReviewedWindow(page);
   f.empty = true;
   await page.goto("/app/accounts");
   await expect(
@@ -264,9 +274,15 @@ test("empty ownership, unavailable reads and session expiry have separate recove
   await page
     .getByRole("link", { name: "Explore account availability", exact: true })
     .click();
+  // /purchase now redirects to the landing's pricing section (PurchaseEntry in main.tsx); account availability is
+  // stated there, in its status line, instead of on a separate purchase page.
+  await expect(page).toHaveURL(/\/#pricing$/);
   await expect(
-    page.getByText("Account purchases aren't open yet.", { exact: false }),
+    page.getByRole("heading", { name: "Choose your account size" }),
   ).toBeVisible();
+  await expect(page.locator("#pricing").getByRole("status")).toHaveText(
+    "The current devnet purchase test supports the $2.5K to $15K accounts for the approved wallet. All ten sizes are shown below.",
+  );
   f.empty = false;
   await page.goto("/app/accounts");
   await expect(page.locator(".capital-value")).toBeVisible();
@@ -283,9 +299,16 @@ test("normal purchase route ignores fixture/status query flags and has no paymen
   page,
 }, info) => {
   const f = await fixture(page);
+  await insideReviewedWindow(page);
   await page.goto("/purchase?demo=1&status=ready");
-  await expect(page.getByText("Not quoted", { exact: true })).toHaveCount(2);
-  await expect(page.getByRole("status")).toHaveCount(0);
+  // /purchase without a tier redirects to the landing's pricing section and drops every other query flag: no demo
+  // notice, and the only status on the page is the availability line, not one driven by `status=ready`.
+  await expect(page).toHaveURL(/\/#pricing$/);
+  await expect(
+    page.getByText("Purchase demonstration", { exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByRole("status")).toHaveCount(1);
+  await expect(page.getByRole("status")).toHaveClass(/original-availability/);
   await expect(page.locator(".purchase-sizes")).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: /pay|buy|sign|submit/i }),
